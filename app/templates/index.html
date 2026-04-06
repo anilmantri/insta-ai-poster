@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>InstaAI Poster — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3d;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --accent3: #5cf8d4;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── Grid noise background ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(124,92,252,0.12) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 50% at 80% 80%, rgba(252,92,125,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ─── Layout ─── */
+  .layout { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    width: 240px; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 0;
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100vh;
+  }
+  .brand {
+    padding: 0 24px 32px;
+    font-family: 'Syne', sans-serif;
+    font-size: 1.2rem; font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .brand span { color: var(--accent); }
+  .brand small { display: block; font-size: 0.65rem; font-weight: 400; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+  .nav-item {
+    padding: 10px 24px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 0.875rem; font-weight: 500;
+    color: var(--muted);
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(124,92,252,0.06); }
+  .nav-icon { font-size: 1rem; }
+
+  /* ─── Main ─── */
+  .main { flex: 1; overflow-y: auto; }
+  .page { display: none; padding: 40px 48px; max-width: 960px; }
+  .page.active { display: block; }
+
+  .page-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem; font-weight: 800;
+    margin-bottom: 6px;
+    letter-spacing: -1px;
+  }
+  .page-sub { color: var(--muted); font-size: 0.875rem; margin-bottom: 36px; }
+
+  /* ─── Cards ─── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 1rem;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* ─── Form elements ─── */
+  label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  input, textarea, select {
+    width: 100%; padding: 12px 14px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 100px; }
+  select option { background: var(--surface2); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .field { margin-bottom: 16px; }
+
+  /* ─── Toggle ─── */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .toggle-label { font-size: 0.875rem; color: var(--text); }
+  .toggle {
+    position: relative; width: 44px; height: 24px; cursor: pointer;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0;
+    background: var(--border); border-radius: 24px;
+    transition: background 0.2s;
+  }
+  .toggle-slider::after {
+    content: ''; position: absolute; left: 3px; top: 3px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: white; transition: transform 0.2s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider::after { transform: translateX(20px); }
+
+  /* ─── Buttons ─── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 22px; border-radius: 10px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 500;
+    cursor: pointer; border: none; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #6b4de8; transform: translateY(-1px); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:hover { opacity: 0.9; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-danger:hover { opacity: 0.9; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+
+  /* ─── Post Preview ─── */
+  .preview-wrap { display: grid; grid-template-columns: 300px 1fr; gap: 24px; }
+  .insta-mock {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+  }
+  .insta-header {
+    padding: 10px 12px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .insta-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+  }
+  .insta-handle { font-size: 0.78rem; font-weight: 600; }
+  .insta-img {
+    width: 100%; aspect-ratio: 1;
+    object-fit: cover;
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 0.75rem;
+  }
+  .insta-img img { width: 100%; height: 100%; object-fit: cover; }
+  .insta-caption { padding: 10px 12px; font-size: 0.72rem; line-height: 1.5; color: var(--text); max-height: 100px; overflow-y: auto; }
+  .insta-hashtags { padding: 0 12px 10px; font-size: 0.7rem; color: #5c95fc; }
+
+  .post-details { display: flex; flex-direction: column; gap: 12px; }
+  .detail-field { background: var(--surface2); border-radius: 10px; padding: 14px; }
+  .detail-field label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; display: block; }
+  .detail-field p { font-size: 0.85rem; line-height: 1.6; }
+
+  .hashtag-pill {
+    display: inline-block; margin: 2px;
+    padding: 3px 10px; border-radius: 20px;
+    background: rgba(92,149,252,0.15); color: #5c95fc;
+    font-size: 0.72rem; font-family: 'DM Mono', monospace;
+  }
+
+  .action-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+
+  /* ─── Status badge ─── */
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge-preview { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .badge-approved { background: rgba(34,197,94,0.15); color: var(--success); }
+  .badge-posted { background: rgba(124,92,252,0.15); color: var(--accent); }
+  .badge-rejected { background: rgba(239,68,68,0.15); color: var(--danger); }
+  .badge-modified { background: rgba(92,248,212,0.15); color: var(--accent3); }
+  .badge-failed { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+  /* ─── Posts list ─── */
+  .post-item {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    margin-bottom: 12px; display: flex; align-items: center; gap: 16px;
+    cursor: pointer; transition: border-color 0.15s;
+  }
+  .post-item:hover { border-color: var(--accent); }
+  .post-thumb {
+    width: 52px; height: 52px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    flex-shrink: 0; overflow: hidden;
+  }
+  .post-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .post-info { flex: 1; }
+  .post-info .topic { font-weight: 600; font-size: 0.875rem; margin-bottom: 4px; }
+  .post-info .meta { font-size: 0.75rem; color: var(--muted); }
+
+  /* ─── Scheduler ─── */
+  .jobs-table { width: 100%; border-collapse: collapse; }
+  .jobs-table th, .jobs-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+  .jobs-table th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .jobs-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+  /* ─── Notifications ─── */
+  #toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 20px;
+    font-size: 0.875rem; z-index: 999;
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s;
+    min-width: 240px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--success); }
+  #toast.error { border-color: var(--danger); }
+
+  /* ─── Loader ─── */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: white; border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 50;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 32px;
+    width: 92%; max-width: 740px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 1.2rem; font-weight: 700; }
+  .close-btn { background: none; border: none; color: var(--muted); font-size: 1.4rem; cursor: pointer; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  code { font-family: 'DM Mono', monospace; font-size: 0.8rem; background: var(--surface2); padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">InstaAI<span>✦</span><br/><small>AI-Powered Poster</small></div>
+    <div class="nav-item active" onclick="showPage('generate')">
+      <span class="nav-icon">✨</span> Generate Post
+    </div>
+    <div class="nav-item" onclick="showPage('posts')">
+      <span class="nav-icon">📋</span> All Posts
+    </div>
+    <div class="nav-item" onclick="showPage('scheduler')">
+      <span class="nav-icon">🗓</span> Scheduler
+    </div>
+    <div class="nav-item" onclick="showPage('docs')">
+      <span class="nav-icon">📖</span> API Docs
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── Generate Page ── -->
+    <div class="page active" id="page-generate">
+      <div class="page-title">Generate Post ✨</div>
+      <div class="page-sub">Describe a topic and let AI craft your Instagram post</div>
+
+      <div class="card">
+        <div class="card-title">📝 Post Settings</div>
+        <div class="field">
+          <label>Topic</label>
+          <input id="g-topic" placeholder="e.g. Morning yoga routine for beginners" />
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Tone</label>
+            <select id="g-tone">
+              <option value="engaging">Engaging</option>
+              <option value="professional">Professional</option>
+              <option value="funny">Funny</option>
+              <option value="inspirational">Inspirational</option>
+              <option value="casual">Casual</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Hashtag Count</label>
+            <input id="g-hashtags" type="number" value="10" min="1" max="30" />
+          </div>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">Include emojis</span>
+          <label class="toggle"><input id="g-emoji" type="checkbox" checked/><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">Generate image prompt</span>
+          <label class="toggle"><input id="g-img" type="checkbox" checked/><span class="toggle-slider"></span></label>
+        </div>
+        <button class="btn btn-primary" id="gen-btn" onclick="generatePost()">
+          <span>Generate with AI</span>
+          <div class="spinner" id="gen-spinner"></div>
+        </button>
+      </div>
+
+      <!-- Preview section (hidden until generated) -->
+      <div class="card" id="preview-card" style="display:none">
+        <div class="card-title" style="justify-content:space-between">
+          <span>👁 Preview</span>
+          <span id="preview-badge" class="badge badge-preview">Pending Preview</span>
+        </div>
+        <div class="preview-wrap">
+          <div class="insta-mock">
+            <div class="insta-header">
+              <div class="insta-avatar"></div>
+              <div class="insta-handle">your_instagram</div>
+            </div>
+            <div class="insta-img" id="preview-img-wrap">
+              <img id="preview-img" style="display:none"/>
+              <span id="preview-img-placeholder">🖼 Image preview</span>
+            </div>
+            <div class="insta-caption" id="preview-caption">—</div>
+            <div class="insta-hashtags" id="preview-hashtags">—</div>
+          </div>
+          <div class="post-details">
+            <div class="detail-field">
+              <label>Caption</label>
+              <p id="detail-caption">—</p>
+            </div>
+            <div class="detail-field">
+              <label>Image Prompt</label>
+              <p id="detail-imgprompt" style="font-family:'DM Mono',monospace;font-size:0.78rem;color:var(--muted)">—</p>
+            </div>
+            <div class="detail-field">
+              <label>Hashtags</label>
+              <div id="detail-hashtags">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modify section -->
+        <hr class="divider"/>
+        <div class="card-title">✏️ Modify</div>
+        <div class="row">
+          <div class="field">
+            <label>AI Instruction</label>
+            <input id="mod-ai" placeholder="Make it more funny and add a call to action" />
+          </div>
+          <div style="display:flex;align-items:flex-end;padding-bottom:16px">
+            <button class="btn btn-ghost" onclick="aiModify()">Apply with AI</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Edit Caption Manually</label>
+          <textarea id="mod-caption" placeholder="Override caption..."></textarea>
+        </div>
+        <button class="btn btn-ghost" style="margin-bottom:20px" onclick="manualModify()">Save Manual Edit</button>
+
+        <hr class="divider"/>
+        <div class="action-row">
+          <button class="btn btn-success" onclick="approvePost()">✅ Approve & Post to Instagram</button>
+          <button class="btn btn-danger" onclick="rejectPost()">✗ Reject</button>
+        </div>
+        <p id="post-result" style="margin-top:12px;font-size:0.82rem;color:var(--muted)"></p>
+      </div>
+    </div>
+
+    <!-- ── All Posts Page ── -->
+    <div class="page" id="page-posts">
+      <div class="page-title">All Posts 📋</div>
+      <div class="page-sub">Review and manage every generated post</div>
+      <button class="btn btn-ghost" style="margin-bottom:20px" onclick="loadPosts()">↻ Refresh</button>
+      <div id="posts-list"><p style="color:var(--muted)">Loading posts…</p></div>
+    </div>
+
+    <!-- ── Scheduler Page ── -->
+    <div class="page" id="page-scheduler">
+      <div class="page-title">Scheduler 🗓</div>
+      <div class="page-sub">Automate post generation on a recurring schedule</div>
+
+      <div class="card">
+        <div class="card-title">➕ New Scheduled Job</div>
+        <div class="field"><label>Topic</label><input id="s-topic" placeholder="e.g. daily fitness tips"/></div>
+        <div class="row">
+          <div class="field"><label>Cron Expression</label><input id="s-cron" value="0 9 * * *" placeholder="0 9 * * *"/></div>
+          <div class="field"><label>Timezone</label><input id="s-tz" value="Asia/Kolkata"/></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Tone</label>
+            <select id="s-tone"><option value="engaging">Engaging</option><option value="professional">Professional</option><option value="funny">Funny</option><option value="inspirational">Inspirational</option></select>
+          </div>
+          <div class="field"><label>Hashtag Count</label><input id="s-hashtags" type="number" value="10" min="1" max="30"/></div>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">Auto-post without approval</span>
+          <label class="toggle"><input id="s-autopost" type="checkbox"/><span class="toggle-slider"></span></label>
+        </div>
+        <button class="btn btn-primary" onclick="createJob()">Schedule Job</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="justify-content:space-between">
+          <span>Running Jobs</span>
+          <button class="btn btn-ghost" style="padding:6px 14px;font-size:0.78rem" onclick="loadJobs()">↻ Refresh</button>
+        </div>
+        <div id="jobs-wrap"><p style="color:var(--muted);font-size:0.85rem">Loading…</p></div>
+      </div>
+    </div>
+
+    <!-- ── API Docs Page ── -->
+    <div class="page" id="page-docs">
+      <div class="page-title">API Reference 📖</div>
+      <div class="page-sub">All endpoints available in this microservice</div>
+      <div class="card">
+        <div class="card-title">Posts</div>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="color:var(--muted);font-size:0.75rem;text-transform:uppercase">
+            <th style="padding:8px 0;text-align:left">Method</th>
+            <th style="padding:8px;text-align:left">Path</th>
+            <th style="padding:8px;text-align:left">Description</th>
+          </tr></thead>
+          <tbody id="api-table">
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">Interactive Docs</div>
+        <p style="font-size:0.875rem;color:var(--muted);margin-bottom:16px">Explore and test all endpoints via Swagger UI or ReDoc.</p>
+        <div style="display:flex;gap:12px">
+          <a href="/docs" target="_blank" class="btn btn-primary">Swagger UI ↗</a>
+          <a href="/redoc" target="_blank" class="btn btn-ghost">ReDoc ↗</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Post Detail Modal -->
+<div class="modal-overlay" id="post-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Post Detail</span>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+const API = '';
+let currentPostId = null;
+
+// ─── Navigation ────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'posts') loadPosts();
+  if (name === 'scheduler') loadJobs();
+  if (name === 'docs') renderDocs();
+}
+
+// ─── Toast ─────────────────────────────────────────────────────────
+function toast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = (type === 'success' ? '✓ ' : '✗ ') + msg;
+  t.className = 'show ' + type;
+  setTimeout(() => t.className = '', 3200);
+}
+
+// ─── Generate ──────────────────────────────────────────────────────
+async function generatePost() {
+  const topic = document.getElementById('g-topic').value.trim();
+  if (!topic) { toast('Please enter a topic', 'error'); return; }
+
+  const btn = document.getElementById('gen-btn');
+  const spinner = document.getElementById('gen-spinner');
+  btn.disabled = true; spinner.style.display = 'block';
+
+  try {
+    const res = await fetch(`${API}/api/posts/generate`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        topic,
+        tone: document.getElementById('g-tone').value,
+        hashtag_count: parseInt(document.getElementById('g-hashtags').value),
+        include_emoji: document.getElementById('g-emoji').checked,
+        generate_image_prompt: document.getElementById('g-img').checked,
+      })
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed'); }
+    const data = await res.json();
+    currentPostId = data.id;
+    renderPreview(data);
+    toast('Post generated!');
+  } catch(e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false; spinner.style.display = 'none';
+  }
+}
+
+function renderPreview(data) {
+  document.getElementById('preview-card').style.display = 'block';
+  document.getElementById('preview-badge').textContent = statusLabel(data.status);
+  document.getElementById('preview-badge').className = 'badge ' + badgeClass(data.status);
+
+  const hashStr = (data.hashtags || []).map(h => '#' + h).join(' ');
+  document.getElementById('preview-caption').textContent = data.caption;
+  document.getElementById('preview-hashtags').textContent = hashStr;
+  document.getElementById('detail-caption').textContent = data.caption;
+  document.getElementById('detail-imgprompt').textContent = data.image_prompt || '—';
+  document.getElementById('detail-hashtags').innerHTML = (data.hashtags || []).map(h => `<span class="hashtag-pill">#${h}</span>`).join('');
+  document.getElementById('mod-caption').value = data.caption;
+
+  const img = document.getElementById('preview-img');
+  const ph = document.getElementById('preview-img-placeholder');
+  if (data.image_url) {
+    img.src = data.image_url; img.style.display = 'block'; ph.style.display = 'none';
+  } else {
+    img.style.display = 'none'; ph.style.display = 'block';
+  }
+  document.getElementById('post-result').textContent = '';
+  document.getElementById('preview-card').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// ─── Modify ────────────────────────────────────────────────────────
+async function aiModify() {
+  const instruction = document.getElementById('mod-ai').value.trim();
+  if (!instruction || !currentPostId) return;
+  try {
+    const res = await fetch(`${API}/api/posts/${currentPostId}/ai-modify?instruction=${encodeURIComponent(instruction)}`, { method: 'POST' });
+    if (!res.ok) throw new Error('AI modify failed');
+    const data = await res.json();
+    renderPreview(data);
+    toast('AI modification applied!');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function manualModify() {
+  if (!currentPostId) return;
+  const caption = document.getElementById('mod-caption').value.trim();
+  try {
+    const res = await fetch(`${API}/api/posts/${currentPostId}/modify`, {
+      method: 'PATCH',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ caption })
+    });
+    if (!res.ok) throw new Error('Modify failed');
+    const data = await res.json();
+    renderPreview(data);
+    toast('Caption updated!');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ─── Approve / Reject ──────────────────────────────────────────────
+async function approvePost() {
+  if (!currentPostId) return;
+  if (!confirm('Approve and post to Instagram?')) return;
+  try {
+    const res = await fetch(`${API}/api/posts/${currentPostId}/approve`, { method: 'POST' });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+    const data = await res.json();
+    renderPreview(data);
+    document.getElementById('post-result').textContent = '✅ Posting to Instagram in background…';
+    toast('Post approved and queued!');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function rejectPost() {
+  if (!currentPostId) return;
+  const reason = prompt('Rejection reason (optional):') || '';
+  try {
+    const res = await fetch(`${API}/api/posts/${currentPostId}/reject`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ post_id: currentPostId, reason })
+    });
+    if (!res.ok) throw new Error('Reject failed');
+    const data = await res.json();
+    renderPreview(data);
+    toast('Post rejected');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ─── All Posts ─────────────────────────────────────────────────────
+async function loadPosts() {
+  const wrap = document.getElementById('posts-list');
+  wrap.innerHTML = '<p style="color:var(--muted)">Loading…</p>';
+  try {
+    const res = await fetch(`${API}/api/posts/`);
+    const posts = await res.json();
+    if (!posts.length) { wrap.innerHTML = '<p style="color:var(--muted)">No posts yet. Generate one!</p>'; return; }
+    wrap.innerHTML = posts.reverse().map(p => `
+      <div class="post-item" onclick="openPostModal('${p.id}')">
+        <div class="post-thumb">${p.image_url ? `<img src="${p.image_url}"/>` : ''}</div>
+        <div class="post-info">
+          <div class="topic">${p.topic}</div>
+          <div class="meta">${p.caption.substring(0,80)}…</div>
+        </div>
+        <span class="badge ${badgeClass(p.status)}">${statusLabel(p.status)}</span>
+      </div>
+    `).join('');
+  } catch(e) { wrap.innerHTML = `<p style="color:var(--danger)">${e.message}</p>`; }
+}
+
+async function openPostModal(id) {
+  const res = await fetch(`${API}/api/posts/${id}`);
+  const p = await res.json();
+  document.getElementById('modal-content').innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      <span class="badge ${badgeClass(p.status)}">${statusLabel(p.status)}</span>
+      ${p.instagram_post_id ? `<span class="badge badge-posted">ID: ${p.instagram_post_id}</span>` : ''}
+    </div>
+    <div class="preview-wrap" style="margin-bottom:20px">
+      <div class="insta-mock">
+        <div class="insta-header"><div class="insta-avatar"></div><div class="insta-handle">your_instagram</div></div>
+        <div class="insta-img">${p.image_url ? `<img src="${p.image_url}"/>` : '<span style="color:var(--muted)">No image</span>'}</div>
+        <div class="insta-caption">${p.caption}</div>
+        <div class="insta-hashtags">${(p.hashtags||[]).map(h=>'#'+h).join(' ')}</div>
+      </div>
+      <div>
+        <div class="detail-field" style="margin-bottom:10px"><label>Topic</label><p>${p.topic}</p></div>
+        <div class="detail-field" style="margin-bottom:10px"><label>Image Prompt</label><p style="font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--muted)">${p.image_prompt||'—'}</p></div>
+        <div class="detail-field"><label>Created</label><p>${new Date(p.created_at).toLocaleString()}</p></div>
+      </div>
+    </div>
+    ${p.rejection_reason ? `<div class="detail-field"><label>Rejection Reason</label><p>${p.rejection_reason}</p></div>` : ''}
+  `;
+  document.getElementById('post-modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('post-modal').classList.remove('open'); }
+
+// ─── Scheduler ─────────────────────────────────────────────────────
+async function createJob() {
+  const topic = document.getElementById('s-topic').value.trim();
+  if (!topic) { toast('Topic is required', 'error'); return; }
+  try {
+    const res = await fetch(`${API}/api/scheduler/jobs`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        topic,
+        cron_expr: document.getElementById('s-cron').value,
+        timezone: document.getElementById('s-tz').value,
+        tone: document.getElementById('s-tone').value,
+        hashtag_count: parseInt(document.getElementById('s-hashtags').value),
+        auto_post: document.getElementById('s-autopost').checked,
+      })
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+    const data = await res.json();
+    toast(`Job "${data.job_id}" scheduled!`);
+    loadJobs();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function loadJobs() {
+  const wrap = document.getElementById('jobs-wrap');
+  wrap.innerHTML = '<p style="color:var(--muted);font-size:0.85rem">Loading…</p>';
+  try {
+    const res = await fetch(`${API}/api/scheduler/jobs`);
+    const data = await res.json();
+    if (!data.jobs.length) { wrap.innerHTML = '<p style="color:var(--muted);font-size:0.85rem">No scheduled jobs.</p>'; return; }
+    wrap.innerHTML = `<table class="jobs-table">
+      <thead><tr><th>Job ID</th><th>Trigger</th><th>Next Run</th><th></th></tr></thead>
+      <tbody>${data.jobs.map(j => `<tr>
+        <td><code>${j.id}</code></td>
+        <td style="color:var(--muted);font-size:0.78rem">${j.trigger}</td>
+        <td style="font-size:0.78rem">${j.next_run}</td>
+        <td><button class="btn btn-danger" style="padding:5px 12px;font-size:0.75rem" onclick="deleteJob('${j.id}')">Remove</button></td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch(e) { wrap.innerHTML = `<p style="color:var(--danger)">${e.message}</p>`; }
+}
+
+async function deleteJob(id) {
+  await fetch(`${API}/api/scheduler/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  toast(`Job removed`);
+  loadJobs();
+}
+
+// ─── API Docs ──────────────────────────────────────────────────────
+function renderDocs() {
+  const endpoints = [
+    ['POST','  /api/posts/generate','Generate AI post from topic'],
+    ['GET', '/api/posts/', 'List all posts'],
+    ['GET', '/api/posts/{id}', 'Get single post'],
+    ['PATCH','/api/posts/{id}/modify','Manually modify a post'],
+    ['POST','/api/posts/{id}/ai-modify','AI modify with instruction'],
+    ['POST','/api/posts/{id}/approve','Approve & post to Instagram'],
+    ['POST','/api/posts/{id}/reject','Reject a post'],
+    ['DELETE','/api/posts/{id}','Delete a post'],
+    ['POST','/api/scheduler/jobs','Create a scheduled job'],
+    ['GET','/api/scheduler/jobs','List all scheduled jobs'],
+    ['DELETE','/api/scheduler/jobs/{id}','Remove a scheduled job'],
+    ['POST','/api/scheduler/start','Start the scheduler'],
+    ['POST','/api/scheduler/stop','Stop the scheduler'],
+    ['GET','/health','Health check'],
+  ];
+  const colors = { GET:'#22c55e', POST:'#7c5cfc', PATCH:'#f59e0b', DELETE:'#ef4444' };
+  document.getElementById('api-table').innerHTML = endpoints.map(([m,p,d]) =>
+    `<tr>
+      <td><span style="color:${colors[m]||'white'};font-family:'DM Mono',monospace;font-size:0.8rem;font-weight:600">${m}</span></td>
+      <td><code>${p}</code></td>
+      <td style="color:var(--muted);font-size:0.82rem">${d}</td>
+    </tr>`
+  ).join('');
+}
+
+// ─── Helpers ───────────────────────────────────────────────────────
+function statusLabel(s) {
+  return { pending_preview:'Pending Preview', approved:'Approved', modified:'Modified', rejected:'Rejected', posted:'Posted', failed:'Failed' }[s] || s;
+}
+function badgeClass(s) {
+  return { pending_preview:'badge-preview', approved:'badge-approved', modified:'badge-modified', rejected:'badge-rejected', posted:'badge-posted', failed:'badge-failed' }[s] || '';
+}
+</script>
+</body>
+</html>
